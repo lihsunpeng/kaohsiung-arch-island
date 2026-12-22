@@ -357,6 +357,13 @@
     .top-left, .top-right, #sideRail, #dock, #info, #musicBtn { transition-duration: 0.01s !important; }
   }
 
+.boat-ref-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px;}
+.boat-ref-pair figure{margin:0;background:#F8F5EE;border:1px solid #D9D0BE;border-radius:8px;overflow:hidden;text-align:center;}
+.boat-ref-pair img{display:block;width:100%;height:88px;object-fit:cover;background:#FFF;}
+.boat-ref-pair figcaption{font-size:11px;font-weight:700;color:#1D3D5C;padding:3px 4px;}
+.boat-hist-dl{margin:6px 0 4px;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.48;color:#1E3348;}
+.boat-hist-dl li{background:#F7F3E9;border-left:3px solid #1C6EA4;padding:5px 8px;border-radius:0 6px 6px 0;}
+.boat-hist-dl b{color:#153B6E;}
 </style>
 </head>
 <body>
@@ -366,7 +373,7 @@
   <canvas id="gl"></canvas>
   <div id="vig"></div>
   <div id="flash"></div>
-  <div id="badge">高雄建築島 3D 片頭 · v2</div>
+  <div id="badge">高雄建築島 3D 片頭 · v3</div>
   <button id="introSkip" type="button">跳過<span class="en">Skip</span></button>
   <div id="tapRipple"></div>
 
@@ -408,7 +415,7 @@
 
 <div class="top-left">
   <a class="home-btn" id="homeBtn" href="https://lihsunpeng.github.io/lihsun-studio/" target="_self">← 回主網頁 <span class="en">Home</span></a>
-  <div class="title-pill">高雄建築島 <span class="sub">五島 103 項 · 6 橋 · 9 船 · v2</span></div>
+  <div class="title-pill">高雄建築島 <span class="sub">五島 103 項 · 6 橋 · 9 船 · v3</span></div>
 </div>
 
 <div class="top-right">
@@ -960,7 +967,7 @@ function openSheet(html, actName) {
   });
 }
 
-function showInfoHtml(title, en, badgesHtml, meta, body, outlineNote = "") {
+function showInfoHtml(title, en, badgesHtml, meta, body, outlineNote = "", mediaHtml = "") {
   infoEl.innerHTML = `
     <div class="i-head">
       <div><h3>${esc(title)}</h3><div class="en">${esc(en)}</div></div>
@@ -968,6 +975,7 @@ function showInfoHtml(title, en, badgesHtml, meta, body, outlineNote = "") {
     </div>
     ${badgesHtml ? `<div class="badges">${badgesHtml}</div>` : ""}
     ${meta ? `<div class="meta">${esc(meta)}</div>` : ""}
+    ${mediaHtml}
     <p>${esc(body)}</p>
     ${outlineNote ? `<div class="outline-note">${esc(outlineNote)}</div>` : ""}
   `;
@@ -1263,8 +1271,9 @@ window.addEventListener("pointerup", e => {
           bt.en,
           `<span class="tag">⛵ 九艘船・${esc(bt.era)}</span>`,
           `參考來源：${bt.ref.label}`,
-          bt.text,
-          `外環安全航道（半長軸 ${bt.lane.a} × ${bt.lane.b}）｜點擊海面其他船隻可認識全部九艘臺灣經典船型`
+          "",
+          `外環安全航道（半長軸 ${bt.lane.a} × ${bt.lane.b}）｜依實景描圖輪廓寫實上色建模`,
+          `<div class="boat-ref-pair"><figure><img src="${bt.photo}" alt="${esc(bt.name)}實景照"><figcaption>實景／歷史參考照</figcaption></figure><figure><img src="${bt.contour}" alt="${esc(bt.name)}描圖輪廓"><figcaption>透明紙描圖輪廓</figcaption></figure></div><ul class="boat-hist-dl"><li><b>📜 歷史名稱與由來：</b>${esc(bt.origin)}</li><li><b>🚢 這是什麼船：</b>${esc(bt.what)}</li><li><b>⚓ 有什麼功能：</b>${esc(bt.func)}</li><li><b>🕰️ 年代：</b>${esc(bt.period)}</li></ul>`
         );
       } else if (u.type === "kuma") {
         const q = u.nextQuote();
@@ -1312,7 +1321,7 @@ window.__KH_APP = {
     const b = boats.find(x => x.def.key === key);
     if (b) {
       const bt = b.def;
-      showInfoHtml(bt.name, bt.en, `<span class="tag">⛵ 九艘船・${esc(bt.era)}</span>`, `參考來源：${bt.ref.label}`, bt.text, `外環安全航道（半長軸 ${bt.lane.a} × ${bt.lane.b}）`);
+      showInfoHtml(bt.name, bt.en, `<span class="tag">⛵ 九艘船・${esc(bt.era)}</span>`, `參考來源：${bt.ref.label}`, "", `外環安全航道（半長軸 ${bt.lane.a} × ${bt.lane.b}）｜依實景描圖輪廓寫實上色建模`, `<div class="boat-ref-pair"><figure><img src="${bt.photo}" alt="${esc(bt.name)}實景照"><figcaption>實景／歷史參考照</figcaption></figure><figure><img src="${bt.contour}" alt="${esc(bt.name)}描圖輪廓"><figcaption>透明紙描圖輪廓</figcaption></figure></div><ul class="boat-hist-dl"><li><b>📜 歷史名稱與由來：</b>${esc(bt.origin)}</li><li><b>🚢 這是什麼船：</b>${esc(bt.what)}</li><li><b>⚓ 有什麼功能：</b>${esc(bt.func)}</li><li><b>🕰️ 年代：</b>${esc(bt.period)}</li></ul>`);
       flyTo(b.mesh.position.x, 0.8, b.mesh.position.z, window.innerWidth < 640 ? 18 : 15);
     }
   },
@@ -1391,6 +1400,19 @@ function animate() {
     const dx = -Math.sin(b.ang) * b.a * dir;
     const dz = Math.cos(b.ang) * b.b * dir;
     b.mesh.rotation.y = Math.atan2(dx, dz);
+    if (b.animParts?.oarL && b.animParts?.oarR) {
+      const sw = Math.sin(t * 4.2) * 0.36;
+      b.animParts.oarL.rotation.y = sw;
+      b.animParts.oarR.rotation.y = -sw;
+    }
+    if (b.animParts?.puffs) {
+      b.animParts.puffs.forEach((pf, pi) => {
+        const cyc = (t * 0.65 + pi * 0.5) % 1;
+        pf.position.y = 1.7 + cyc * 0.55;
+        pf.position.z = -0.04 - cyc * 0.45;
+        pf.scale.setScalar(0.75 + cyc * 0.65);
+      });
+    }
   });
 
   // Gentle Kuma wave + auto-cycle Kuma dialogue every 4.5s
