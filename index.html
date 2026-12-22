@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>高雄建築島 Kaohsiung Architecture Island · 五島 103 項 WebGL 3D</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --navy: #17304A;
+    --ocean: #128DA8;
+    --amber: #D9911E;
+    --cream: #FFFDF8;
+    --sand: #F5ECD8;
+    --ink: #1F2D3A;
+    --muted: #5A6B7A;
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+  }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: linear-gradient(180deg, #D5F0F8 0%, #7AC6D8 38%, #4FA9BE 100%);
+    color: var(--ink);
+  }
+
+  /* ==================== 3D TETRAPODS INTRO OVERLAY ==================== */
+  #intro3d {
+    position: fixed; inset: 0; z-index: 60;
+    background: #020814;
+    transition: opacity 0.38s ease;
+  }
+  #intro3d.fade-out { opacity: 0; pointer-events: none; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  #vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(2,8,20,0.58) 100%); }
+  #flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 48%, rgba(255,248,224,0.95) 0%, rgba(82,240,232,0.55) 38%, rgba(6,28,56,0) 75%); }
+  #badge {
+    position: absolute; left: calc(14px + var(--sal)); top: calc(14px + var(--sat)); z-index: 5;
+    color: rgba(235,246,255,0.92); font-size: 12px; font-weight: 700; letter-spacing: 0.05em;
+    background: rgba(5,18,36,0.68); border: 1px solid rgba(82,240,232,0.34);
+    border-radius: 999px; padding: 6px 12px; backdrop-filter: blur(6px); pointer-events: none;
+  }
+  #introSkip {
+    position: absolute; right: calc(14px + var(--sar)); top: calc(14px + var(--sat)); z-index: 8;
+    background: rgba(5,18,36,0.78); color: #f2ede2;
+    border: 1.5px solid rgba(255,216,117,0.65); border-radius: 999px;
+    padding: 8px 16px; font-size: 14px; font-weight: 800; cursor: pointer; min-height: 40px;
+    backdrop-filter: blur(6px);
+  }
+  #introSkip .en { font-size: 11px; color: #9ee8f0; margin-left: 4px; }
+  #tapPrompt {
+    position: absolute; left: 50%; bottom: calc(9vh + var(--sab)); transform: translateX(-50%); z-index: 5;
+    display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; text-align: center;
+    width: min(92vw, 420px);
+  }
+  #tapPrompt .pill {
+    display: inline-flex; align-items: center; gap: 10px; padding: 13px 24px; border-radius: 999px;
+    background: linear-gradient(135deg, rgba(10,36,64,0.9), rgba(8,56,78,0.86));
+    border: 1.5px solid rgba(255,216,117,0.82);
+    box-shadow: 0 0 28px rgba(44,230,240,0.32), 0 8px 24px rgba(0,0,0,0.45);
+  }
+  #tapPrompt .dot { width: 11px; height: 11px; border-radius: 50%; background: #ffd875; box-shadow: 0 0 12px #ffd875; animation: pulseDot 1.6s ease-in-out infinite; }
+  @keyframes pulseDot { 0%,100%{transform:scale(1)} 50%{transform:scale(1.4)} }
+  #tapPrompt .zh { font-size: clamp(16px,4.2vw,20px); font-weight: 900; letter-spacing: 0.14em; color: #fff8e6; }
+  #tapPrompt .en { font-size: 11px; font-weight: 700; letter-spacing: 0.22em; color: #8beaf0; }
+  #tapPrompt .sub { font-size: 12px; color: rgba(220,238,248,0.82); }
+  #tapRipple { position: absolute; left: 48%; top: 44%; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; pointer-events: none; z-index: 6; opacity: 0; border: 3px solid #ffd875; }
+  #stageCaption { position: absolute; left: 50%; bottom: calc(7vh + var(--sab)); transform: translateX(-50%); z-index: 4; text-align: center; pointer-events: none; opacity: 0; width: min(92vw, 560px); }
+  #stageCaption .zh { font-size: clamp(19px,5vw,30px); font-weight: 900; letter-spacing: 0.2em; color: #fff; text-shadow: 0 0 22px rgba(44,230,240,0.75), 0 2px 10px rgba(0,0,0,0.85); }
+  #stageCaption .en { margin-top: 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.28em; color: #ffd875; }
+  #finaleTitle { position: absolute; left: 50%; top: calc(58px + var(--sat)); transform: translateX(-50%); z-index: 5; text-align: center; pointer-events: none; opacity: 0; width: min(92vw, 620px); }
+  #finaleTitle .plate { display: inline-block; padding: 12px 24px; border-radius: 20px; background: rgba(5,22,42,0.76); border: 1.2px solid rgba(255,216,117,0.52); backdrop-filter: blur(8px); }
+  #finaleTitle .zh { font-size: clamp(26px,7vw,48px); font-weight: 900; letter-spacing: 0.2em; color: #fff; line-height: 1.15; }
+  #finaleTitle .en { margin-top: 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.25em; color: #ffd875; }
+  #finaleTitle .route { margin-top: 6px; font-size: 12px; color: #cdeff5; }
+  #islandLegend { position: absolute; left: 50%; bottom: calc(18px + var(--sab)); transform: translateX(-50%); z-index: 5; pointer-events: none; opacity: 0; width: min(94vw, 680px); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  #islandLegend .tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: rgba(5,20,38,0.8); border: 1px solid rgba(140,230,240,0.34); font-size: 12px; font-weight: 700; color: #eef7fb; }
+  #islandLegend .sw { width: 8px; height: 8px; border-radius: 50%; }
+  #introActions { position: absolute; left: 50%; bottom: calc(70px + var(--sab)); transform: translateX(-50%); z-index: 8; display: flex; gap: 10px; }
+  #introEnter, #replay {
+    display: none; align-items: center; gap: 6px; border-radius: 999px; padding: 10px 20px;
+    font-size: 14px; font-weight: 800; cursor: pointer; backdrop-filter: blur(6px);
+  }
+  #introEnter { background: #F5B841; color: #14283C; border: 2px solid #FFF7DD; }
+  #replay { background: rgba(8,34,58,0.88); color: #fff8e6; border: 1.5px solid rgba(255,216,117,0.65); }
+
+  /* ==================== MAIN 3D SCENE & TAIPEI-V76 INSPIRED UI ==================== */
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #cv:active { cursor: grabbing; }
+
+  .top-left {
+    position: fixed; left: calc(10px + var(--sal)); top: calc(10px + var(--sat)); z-index: 20;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: calc(100vw - 125px);
+  }
+  .home-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--navy); color: #FFFFFF; text-decoration: none;
+    border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 800;
+    box-shadow: 0 3px 10px rgba(10,30,50,0.28); border: 1.5px solid rgba(255,255,255,0.2);
+    white-space: nowrap;
+  }
+  .home-btn .en { font-size: 11px; color: #A9D8EA; font-weight: 600; }
+  .title-pill {
+    background: rgba(255,253,248,0.94); border: 1.5px solid rgba(23,48,74,0.16);
+    border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 900; color: var(--navy);
+    box-shadow: 0 3px 10px rgba(10,30,50,0.16); white-space: nowrap;
+  }
+  .title-pill .sub { font-size: 11px; color: var(--ocean); font-weight: 700; margin-left: 5px; }
+
+  .top-right {
+    position: fixed; right: calc(10px + var(--sar)); top: calc(10px + var(--sat)); z-index: 55;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pill-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,253,248,0.95); color: var(--navy);
+    border: 1.5px solid rgba(23,48,74,0.2); border-radius: 999px;
+    padding: 8px 13px; font-size: 13px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(10,30,50,0.18); white-space: nowrap;
+  }
+  .pill-btn[aria-pressed="true"] { background: var(--ocean); color: #fff; border-color: #0D6E84; }
+
+  /* Right vertical tool rail (aligned to latest Taipei v76 clean rail) */
+  #sideRail {
+    position: fixed; right: calc(10px + var(--sar)); top: 50%; transform: translateY(-50%); z-index: 20;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .rail-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: 54px; min-height: 50px; padding: 5px 4px; border-radius: 14px;
+    background: rgba(255,253,248,0.94); border: 1.5px solid rgba(23,48,74,0.16);
+    color: var(--navy); font-size: 11px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(10,30,50,0.16); line-height: 1.15;
+  }
+  .rail-btn .ic { font-size: 17px; margin-bottom: 2px; }
+  .rail-btn.active, .rail-btn:hover { background: #E9F6FA; border-color: var(--ocean); color: #0E6980; }
+
+  /* Bottom Island & Month & Number Dock */
+  #dock {
+    position: fixed; left: calc(10px + var(--sal)); right: calc(10px + var(--sar));
+    bottom: calc(10px + var(--sab)); z-index: 20;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    pointer-events: none;
+  }
+  #dock > * { pointer-events: auto; }
+  .dock-row {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+    max-width: min(960px, 100%);
+  }
+  .isl-btn {
+    background: rgba(255,253,248,0.95); color: var(--navy);
+    border: 1.5px solid rgba(23,48,74,0.18); border-radius: 999px;
+    padding: 7px 12px; font-size: 13px; font-weight: 800; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(10,30,50,0.16); display: inline-flex; align-items: center; gap: 5px;
+  }
+  .isl-btn .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .isl-btn .cnt { font-size: 11px; opacity: 0.78; font-weight: 700; }
+  .isl-btn[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  #monthsBar {
+    display: none; flex-wrap: nowrap; overflow-x: auto; max-width: min(760px, 96vw);
+    gap: 5px; padding: 5px 8px; border-radius: 999px;
+    background: rgba(255,253,248,0.94); box-shadow: 0 3px 10px rgba(10,30,50,0.16);
+    border: 1px solid rgba(36,110,185,0.22);
+  }
+  .m-btn {
+    flex: 0 0 auto; background: #EEF5FA; color: var(--navy); border: 1px solid #C5DCEB;
+    border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .m-btn[aria-pressed="true"] { background: #246EB9; color: #fff; border-color: #246EB9; }
+
+  #numsBar {
+    display: none; flex-wrap: nowrap; overflow-x: auto; max-width: min(860px, 96vw);
+    gap: 4px; padding: 5px 8px; border-radius: 14px;
+    background: rgba(255,253,248,0.93); box-shadow: 0 3px 10px rgba(10,30,50,0.15);
+    border: 1px solid rgba(23,48,74,0.14);
+  }
+  .n-btn {
+    flex: 0 0 auto; background: #F5ECD8; color: var(--navy); border: 1px solid #DFC9A2;
+    border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 800; cursor: pointer;
+    white-space: nowrap;
+  }
+  .n-btn[aria-pressed="true"] { background: var(--amber); color: #fff; border-color: var(--amber); }
+
+  /* Floating Detail Card (#info) */
+  #info {
+    position: fixed; left: calc(12px + var(--sal)); top: calc(64px + var(--sat)); z-index: 30;
+    width: min(360px, calc(100vw - 84px)); max-height: calc(100vh - 180px - var(--sat) - var(--sab));
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: var(--cream); border-radius: 18px; padding: 15px 16px 20px;
+    box-shadow: 0 10px 30px rgba(10,30,50,0.28); border: 2px solid rgba(23,48,74,0.14);
+    display: none;
+  }
+  #info .i-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  #info h3 { margin: 0; font-size: 19px; color: var(--navy); line-height: 1.3; }
+  #info .en { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  #info .badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+  #info .tag { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #E9F6FA; color: #0F6A80; }
+  #info .tag.gold { background: #FFF0C4; color: #8A5409; }
+  #info .meta { font-size: 13px; color: #6B4F2B; font-weight: 700; margin: 6px 0; line-height: 1.5; }
+  #info p { font-size: 14px; line-height: 1.65; margin: 8px 0; color: var(--ink); }
+  #info .outline-note { font-size: 12px; background: #F2F7FA; border-left: 3px solid var(--ocean); padding: 7px 10px; border-radius: 6px; color: #355266; margin-top: 10px; }
+  .close-btn {
+    background: #EEF3F7; color: var(--navy); border: 1px solid #CFDCE6;
+    border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+  }
+
+  /* Center Modal Sheet (#sheet) for Color Plan, Mind Map, Corridor Guide, Search, Quiz, Stamps, About */
+  #sheetBackdrop {
+    position: fixed; inset: 0; z-index: 40; background: rgba(10,24,40,0.46);
+    display: none; align-items: center; justify-content: center;
+    padding: calc(14px + var(--sat)) calc(12px + var(--sar)) calc(14px + var(--sab)) calc(12px + var(--sal));
+  }
+  #sheetBackdrop.open { display: flex; }
+  #sheet {
+    width: min(860px, 100%); max-height: 86vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: var(--cream); border-radius: 20px; padding: 18px 20px 26px;
+    box-shadow: 0 16px 48px rgba(5,18,34,0.38); border: 2px solid rgba(23,48,74,0.14);
+  }
+  .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-bottom: 1.5px solid #E9E2D4; padding-bottom: 12px; margin-bottom: 14px; }
+  .sheet-head h2 { margin: 0; font-size: 20px; color: var(--navy); }
+  .sheet-head .sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+  /* Color Plan styles */
+  .sec-box { margin: 14px 0; }
+  .sec-box h3 { margin: 0 0 10px; font-size: 16px; color: var(--navy); }
+  .highlight-box { background: #F4FAFC; border: 1.5px solid #BEE1EC; border-radius: 14px; padding: 12px 14px; }
+  .swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .swatch-card { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #E5DFD2; }
+  .sw-bar { height: 34px; }
+  .sw-meta { padding: 8px 10px; font-size: 12px; }
+  .sw-meta code { background: #EEF3F7; padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+  .sw-meta .en { color: var(--muted); font-size: 11px; }
+  .sw-meta .desc { color: #364B5C; margin-top: 3px; line-height: 1.4; }
+  .island-color-list { display: flex; flex-direction: column; gap: 6px; }
+  .ic-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #FAF6EC; padding: 7px 11px; border-radius: 10px; font-size: 13px; }
+  .ic-row .dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+  .ic-row .tag { color: #4A6070; font-size: 12px; }
+  .country-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .country-card { background: #fff; border: 1.5px solid #E5DFD2; border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+  .country-card.is-active { border-color: var(--ocean); background: #F0F9FC; }
+  .country-card .c-role { font-size: 12px; font-weight: 700; color: var(--ocean); margin: 3px 0 6px; }
+  .country-card p { margin: 0 0 8px; line-height: 1.5; font-size: 12.5px; }
+  .mini-swatches { display: flex; gap: 5px; }
+  .mini-swatches span { width: 22px; height: 12px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.12); }
+
+  /* Mind Map styles */
+  .mind-root-banner { display: flex; justify-content: center; margin-bottom: 14px; }
+  .mind-core { background: linear-gradient(135deg, #17304A, #128DA8); color: #fff; padding: 11px 22px; border-radius: 16px; text-align: center; font-weight: 900; font-size: 16px; box-shadow: 0 4px 14px rgba(18,141,168,0.28); }
+  .mind-core small { font-weight: 600; font-size: 12px; color: #C9F1FA; }
+  .mind-tree { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  .mind-branch { background: #fff; border: 1px solid #E5DFD2; border-radius: 14px; padding: 10px; }
+  .mind-branch-top { display: flex; gap: 10px; align-items: flex-start; }
+  .mind-thumb-btn { position: relative; border: none; padding: 0; background: none; cursor: pointer; flex: 0 0 118px; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.14); }
+  .mind-thumb-btn img { display: block; width: 118px; height: 79px; object-fit: cover; }
+  .mind-thumb-btn .zoom-badge { position: absolute; right: 4px; bottom: 4px; background: rgba(14,32,52,0.82); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; }
+  .mind-branch-meta h4 { margin: 0; font-size: 15px; color: var(--navy); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .badge-count { color: #fff; font-size: 11px; padding: 2px 7px; border-radius: 999px; }
+  .mind-branch-meta .en { font-size: 11px; color: var(--muted); margin: 2px 0 6px; }
+  .mind-branch-meta ul { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; color: #2D4050; }
+  .mind-branch-meta li.more { color: var(--ocean); font-weight: 700; list-style: none; margin-left: -12px; }
+  .world-mind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .wm-card { background: #FAF6EC; border-radius: 10px; padding: 9px 11px; font-size: 12.5px; }
+  .wm-card p { margin: 4px 0 0; line-height: 1.45; color: #3D5160; }
+
+  /* Thumbnail Lightbox Zoom */
+  #zoomModal {
+    position: fixed; inset: 0; z-index: 80; background: rgba(6,18,32,0.82);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  #zoomModal.open { display: flex; }
+  #zoomBox { background: #FFFDF8; border-radius: 18px; padding: 14px; max-width: min(640px, 94vw); text-align: center; box-shadow: 0 18px 50px rgba(0,0,0,0.5); }
+  #zoomBox img { width: 100%; height: auto; border-radius: 12px; display: block; }
+  #zoomCap { margin: 10px 0 12px; font-size: 14px; font-weight: 700; color: var(--navy); }
+
+  /* Corridor Guide styles */
+  .corridor-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #corridorCanvas { width: 100%; max-width: 760px; height: auto; border-radius: 14px; border: 2px solid #D9CEBA; background: #EAF7FB; }
+  .corridor-phase { font-size: 14px; font-weight: 800; color: var(--navy); background: #EDF8FB; padding: 6px 14px; border-radius: 999px; border: 1px solid #B7E0EC; }
+  .corridor-card { width: 100%; max-width: 760px; background: #FFF9EB; border: 2px solid var(--amber); border-radius: 14px; padding: 12px 14px; display: none; }
+  .corridor-card.open { display: block; }
+  .corridor-card .cc-badge { font-size: 11px; font-weight: 800; color: var(--ocean); }
+  .corridor-card h4 { margin: 4px 0; font-size: 17px; color: var(--navy); }
+  .corridor-card .cc-meta { font-size: 12.5px; color: #7C5826; font-weight: 700; }
+  .corridor-card p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; }
+  .corridor-controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .corridor-controls button { background: var(--navy); color: #fff; border: none; border-radius: 999px; padding: 8px 16px; font-size: 13px; font-weight: 800; cursor: pointer; }
+
+  /* Search / Quiz / Stamps */
+  .search-input { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1.5px solid #C8D6E0; font-size: 15px; margin-bottom: 10px; }
+  .search-list { display: flex; flex-direction: column; gap: 6px; }
+  .search-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; width: 100%; background: #FAF6EC; border: 1px solid #E5DEC8; border-radius: 10px; padding: 9px 12px; cursor: pointer; color: var(--navy); font-size: 13.5px; font-weight: 700; }
+  .search-item small { color: var(--muted); font-weight: 600; }
+  .quiz-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-top: 12px; }
+  .quiz-opt { background: #F4F8FB; border: 1.5px solid #C7DAE6; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 800; color: var(--navy); cursor: pointer; text-align: left; }
+  .quiz-opt.ok { background: #D7F5E5; border-color: #2C8E6B; }
+  .quiz-opt.ng { background: #FDE9CE; border-color: #C85A28; }
+
+  @media (max-width: 640px) {
+    .home-btn { padding: 6px 11px; font-size: 12px; }
+    .title-pill { padding: 6px 10px; font-size: 12.5px; }
+    .title-pill .sub { display: none; }
+    .pill-btn { padding: 6px 10px; font-size: 12px; }
+    #sideRail { right: calc(6px + var(--sar)); gap: 5px; }
+    .rail-btn { width: 46px; min-height: 44px; font-size: 10px; border-radius: 12px; }
+    .rail-btn .ic { font-size: 15px; }
+    .isl-btn { padding: 6px 9px; font-size: 12px; }
+    #info { top: calc(56px + var(--sat)); left: calc(8px + var(--sal)); width: calc(100vw - 68px); max-height: calc(100vh - 180px - var(--sat) - var(--sab)); }
+    .mind-tree { grid-template-columns: 1fr; }
+    /* 手機頂列：標題獨立一列，避免與右上音樂／收起鈕重疊 */
+    .top-left { max-width: calc(100vw - 20px - var(--sal) - var(--sar)); }
+    .title-pill { order: 3; flex-basis: 100%; align-self: flex-start; width: max-content; }
+    .top-right { top: calc(8px + var(--sat)); }
+    #sheet { padding: 14px 14px 22px; max-height: 84vh; }
+  }
+
+  /* ==================== 收起／展開介面（2026-12-22 立勛指示） ==================== */
+  #uiToggle {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--navy); color: #FFFFFF;
+    border: 1.5px solid rgba(255,255,255,0.28); border-radius: 999px;
+    padding: 8px 13px; min-height: 36px;
+    font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(10,30,50,0.3);
+  }
+  #uiToggle .chev { display: inline-block; font-size: 12px; transition: transform 0.3s ease; }
+  body.ui-collapsed #uiToggle { background: rgba(23,48,74,0.86); backdrop-filter: blur(6px); }
+
+  .top-left, .top-right, #sideRail, #dock, #info {
+    transition: transform 0.34s cubic-bezier(.4,0,.2,1), opacity 0.28s ease, visibility 0s linear 0s;
+  }
+  body.ui-collapsed .top-left {
+    transform: translateY(calc(-100% - 24px)); opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform 0.34s cubic-bezier(.4,0,.2,1), opacity 0.28s ease, visibility 0s linear 0.34s;
+  }
+  body.ui-collapsed #musicBtn {
+    opacity: 0; transform: scale(0.8); visibility: hidden; pointer-events: none;
+  }
+  #musicBtn { transition: transform 0.3s ease, opacity 0.24s ease, visibility 0s linear 0s; }
+  body.ui-collapsed #musicBtn { transition: transform 0.3s ease, opacity 0.24s ease, visibility 0s linear 0.3s; }
+  body.ui-collapsed #sideRail {
+    transform: translate(calc(100% + 24px), -50%); opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform 0.34s cubic-bezier(.4,0,.2,1), opacity 0.28s ease, visibility 0s linear 0.34s;
+  }
+  body.ui-collapsed #dock {
+    transform: translateY(calc(100% + 28px)); opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform 0.34s cubic-bezier(.4,0,.2,1), opacity 0.28s ease, visibility 0s linear 0.34s;
+  }
+  body.ui-collapsed #info { opacity: 0; visibility: hidden; pointer-events: none; }
+  @media (max-width: 640px) {
+    #uiToggle { padding: 6px 11px; font-size: 12px; min-height: 34px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .top-left, .top-right, #sideRail, #dock, #info, #musicBtn { transition-duration: 0.01s !important; }
+  }
+
+</style>
+</head>
+<body>
+
+<!-- ==================== 3D TETRAPODS INTRO OVERLAY ==================== -->
+<div id="intro3d" aria-label="高雄建築島 3D 消波塊片頭">
+  <canvas id="gl"></canvas>
+  <div id="vig"></div>
+  <div id="flash"></div>
+  <div id="badge">高雄建築島 3D 片頭 · v1</div>
+  <button id="introSkip" type="button">跳過<span class="en">Skip</span></button>
+  <div id="tapRipple"></div>
+
+  <div id="tapPrompt" role="button" tabindex="0" aria-label="點擊大樓啟動旅程">
+    <div class="pill"><span class="dot"></span><span class="zh">點擊大樓・啟動旅程</span></div>
+    <div class="en">TAP BUILDING TO BEGIN</div>
+    <div class="sub">高雄流行音樂中心 音浪塔 · 愛河灣</div>
+  </div>
+
+  <div id="stageCaption">
+    <div class="zh" id="stageZh"></div>
+    <div class="en" id="stageEn"></div>
+  </div>
+
+  <div id="finaleTitle">
+    <div class="plate">
+      <div class="zh">高雄建築島</div>
+      <div class="en">KAOHSIUNG ARCHITECTURE ISLAND</div>
+      <div class="route">音浪塔解構 → 港灣消波塊 → 五島六橋</div>
+    </div>
+  </div>
+
+  <div id="islandLegend">
+    <span class="tag"><span class="sw" style="background:#c85a28"></span>打狗時光島</span>
+    <span class="tag"><span class="sw" style="background:#d9911e"></span>港都美食島</span>
+    <span class="tag"><span class="sw" style="background:#2c8e6b"></span>現代建築島</span>
+    <span class="tag"><span class="sw" style="background:#128da8"></span>當代港灣島</span>
+    <span class="tag"><span class="sw" style="background:#246eb9"></span>高雄節慶島</span>
+  </div>
+
+  <div id="introActions">
+    <button id="introEnter" type="button">🏝 進入高雄建築島 Enter</button>
+    <button id="replay" type="button">↻ 重播片頭 Replay</button>
+  </div>
+</div>
+
+<!-- ==================== MAIN 3D KAOHSIUNG ARCHITECTURE ISLAND ==================== -->
+<canvas id="cv"></canvas>
+
+<div class="top-left">
+  <a class="home-btn" id="homeBtn" href="https://lihsunpeng.github.io/lihsun-studio/" target="_self">← 回主網頁 <span class="en">Home</span></a>
+  <div class="title-pill">高雄建築島 <span class="sub">五島 103 項 · 6 橋 · v1</span></div>
+</div>
+
+<div class="top-right">
+  <button class="pill-btn" id="musicBtn" type="button" aria-pressed="false">♪ 音樂 <span class="en">Music</span></button>
+  <button id="uiToggle" type="button" aria-pressed="false" aria-label="收起介面 Collapse UI" title="收起／展開介面">收起 <span class="chev">▴</span></button>
+</div>
+
+<nav id="sideRail" aria-label="功能選單">
+  <button class="rail-btn" data-act="search" type="button"><span class="ic">🔍</span><span>索引</span></button>
+  <button class="rail-btn" data-act="color" type="button"><span class="ic">🎨</span><span>色彩</span></button>
+  <button class="rail-btn" data-act="mind" type="button"><span class="ic">🧠</span><span>心智圖</span></button>
+  <button class="rail-btn" data-act="guide" type="button"><span class="ic">⚓</span><span>導覽</span></button>
+  <button class="rail-btn" data-act="stamps" type="button"><span class="ic">🗺</span><span>集章</span></button>
+  <button class="rail-btn" data-act="quiz" type="button"><span class="ic">🎯</span><span>測驗</span></button>
+  <button class="rail-btn" data-act="about" type="button"><span class="ic">ℹ</span><span>關於</span></button>
+</nav>
+
+<aside id="info" aria-live="polite"></aside>
+
+<div id="dock">
+  <div id="monthsBar" aria-label="節慶島月份篩選"></div>
+  <div id="numsBar" aria-label="單島編號清單"></div>
+  <div class="dock-row" id="islandsBar" aria-label="五島切換"></div>
+</div>
+
+<div id="sheetBackdrop" role="dialog" aria-modal="true">
+  <div id="sheet"></div>
+</div>
+
+<div id="zoomModal" role="dialog" aria-modal="true" aria-label="心智圖縮圖放大檢視">
+  <div id="zoomBox">
+    <img id="zoomImg" alt="放大縮圖">
+    <div id="zoomCap"></div>
+    <button type="button" class="close-btn" id="zoomCloseBtn">✕ 關閉放大</button>
+  </div>
+</div>
+
+<script type="module" src="./assets/intro3d.js?v=1"></script>
+<script type="module">
+import * as THREE from "./assets/three.module.js";
+import { ISLANDS, BRIDGES, SITES } from "./data/sites.js";
+import { buildBridge, bridgePoint } from "./modules/bridges.js";
+import { buildBuilding } from "./modules/buildings.js";
+import { esc, renderColorPlanHtml, renderMindMapHtml, openCorridorGuide, createHarborMusic } from "./modules/features.js";
+
+// Allow ?skipIntro=1 for direct testing if needed
+const urlQ = new URLSearchParams(location.search);
+if (urlQ.get("skipIntro") === "1") {
+  const el = document.getElementById("intro3d");
+  if (el) el.style.display = "none";
+}
+
+// ============================================================================
+// THREE.JS MAIN SCENE — ALIGNED TO LATEST TAIPEI V76 BRIGHT DIORAMA STYLE
+// ============================================================================
+const canvas = document.getElementById("cv");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#63B8CC");
+scene.fog = new THREE.Fog("#9AD6E6", 68, 165);
+
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 320);
+
+// Warm daylight harbor lighting (Taipei v76 crisp diorama brightness)
+const hemi = new THREE.HemisphereLight("#F4FBFF", "#76B8B0", 0.92);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight("#FFF5DC", 1.85);
+sun.position.set(24, 38, 22);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -36; sun.shadow.camera.right = 36;
+sun.shadow.camera.top = 36; sun.shadow.camera.bottom = -36;
+scene.add(sun);
+const rim = new THREE.DirectionalLight("#B4E8F8", 0.45);
+rim.position.set(-22, 16, -24);
+scene.add(rim);
+
+// Orbit camera state
+const cam = {
+  theta: 0.24,
+  phi: 0.96,
+  radius: window.innerWidth < 640 ? 54 : 42,
+  tx: 0, ty: 1.0, tz: 0.4,
+};
+let fly = null;
+
+function applyCam() {
+  const sp = Math.sin(cam.phi);
+  camera.position.set(
+    cam.tx + Math.sin(cam.theta) * sp * cam.radius,
+    cam.ty + Math.cos(cam.phi) * cam.radius,
+    cam.tz + Math.cos(cam.theta) * sp * cam.radius
+  );
+  camera.lookAt(cam.tx, cam.ty, cam.tz);
+}
+
+function flyTo(tx, ty, tz, radius, theta = cam.theta) {
+  fly = { t: 0, from: { ...cam }, to: { tx, ty, tz, radius, theta, phi: 0.94 } };
+}
+
+function resize() {
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+resize();
+applyCam();
+
+// Material & Primitive Helpers
+const matCache = new Map();
+function mat(hex, opts = {}) {
+  const k = hex + "|" + (opts.o ?? 1) + "|" + (opts.r ?? 0.65);
+  if (matCache.has(k)) return matCache.get(k);
+  const m = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(hex),
+    roughness: opts.r ?? 0.65,
+    metalness: opts.m ?? 0.08,
+    transparent: opts.o !== undefined && opts.o < 1,
+    opacity: opts.o ?? 1,
+  });
+  matCache.set(k, m);
+  return m;
+}
+function add(p, geo, hex, x = 0, y = 0, z = 0, o = {}) {
+  const m = new THREE.Mesh(geo, mat(hex, o));
+  m.position.set(x, y, z);
+  if (o.rx) m.rotation.x = o.rx;
+  if (o.ry) m.rotation.y = o.ry;
+  if (o.rz) m.rotation.z = o.rz;
+  m.castShadow = o.shadow !== false;
+  m.receiveShadow = true;
+  p.add(m);
+  return m;
+}
+const box = (p, w, h, d, c, x, y, z, o) => add(p, new THREE.BoxGeometry(w, h, d), c, x, y, z, o);
+const cyl = (p, rt, rb, h, c, x, y, z, o = {}) => add(p, new THREE.CylinderGeometry(rt, rb, h, o.seg || 16), c, x, y, z, o);
+const cone = (p, r, h, c, x, y, z, o = {}) => add(p, new THREE.ConeGeometry(r, h, o.seg || 16), c, x, y, z, o);
+const sph = (p, r, c, x, y, z, o = {}) => add(p, new THREE.SphereGeometry(r, 14, 10), c, x, y, z, o);
+const tor = (p, r, t, c, x, y, z, o = {}) => add(p, new THREE.TorusGeometry(r, t, 10, 32, o.arc || Math.PI * 2), c, x, y, z, o);
+function prism(p, w, h, d, c, x, y, z, o = {}) {
+  const hx = w / 2, hz = d / 2;
+  const v = [[-hx,0,hz],[hx,0,hz],[hx,0,-hz],[-hx,0,-hz],[-hx,h,0],[hx,h,0]];
+  const f = [[0,1,5],[0,5,4],[2,3,4],[2,4,5],[3,0,4],[1,2,5],[3,2,1],[3,1,0]];
+  const pos = []; f.forEach(t => t.forEach(i => pos.push(...v[i])));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return add(p, g, c, x, y, z, o);
+}
+
+function labelSprite(zh, en, scale = 1, bg = "#FFFFFF", fg = "#17304A") {
+  const cv = document.createElement("canvas");
+  cv.width = 360; cv.height = 96;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = "rgba(23,48,74,0.28)";
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.roundRect(8, 8, 344, 80, 40); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = fg;
+  ctx.font = "900 30px 'Noto Sans TC', 'PingFang TC', sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(zh, 180, en ? 38 : 48);
+  if (en) {
+    ctx.font = "700 16px sans-serif";
+    ctx.globalAlpha = 0.78;
+    ctx.fillText(en, 180, 68);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(3.6 * scale, 0.96 * scale, 1);
+  return sp;
+}
+
+function numberPinSprite(no, bg) {
+  const cv = document.createElement("canvas");
+  cv.width = 96; cv.height = 96;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.arc(48, 48, 38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "900 38px sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(String(no), 48, 50);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(0.88, 0.88, 1);
+  return sp;
+}
+
+function chatBubbleSprite(text) {
+  const cv = document.createElement("canvas");
+  cv.width = 320; cv.height = 76;
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "rgba(255,253,248,0.95)";
+  ctx.strokeStyle = "rgba(23,48,74,0.22)";
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.roundRect(6, 6, 308, 54, 24); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#17304A";
+  ctx.font = "800 22px 'Noto Sans TC', 'PingFang TC', sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(text, 160, 34);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(2.55, 0.62, 1);
+  return sp;
+}
+
+const HELPERS = { add, box, cyl, cone, sph, tor, prism, mat, labelSprite };
+
+// ============================================================================
+// OCEAN, FOUR-TIER STEPPED ISLANDS (4 STEPS INTO SEA), VISITORS, VEHICLES, BOATS
+// ============================================================================
+const world = new THREE.Group();
+scene.add(world);
+
+// Crisp turquoise Kaohsiung harbor ocean
+const water = add(world, new THREE.PlaneGeometry(360, 360), "#4FA9BE", 0, -0.18, 0, { rx: -Math.PI / 2, r: 0.35, m: 0.15, shadow: false });
+
+// Subtle harbor water wave rings
+const waveRings = [];
+const GY = 1.32; // Top grass plateau height
+
+// 14-sided polygonal stepped island (matching Taipei v76 four-tier stepped shoreline going down into the sea!)
+const TIER_OFFSETS = [0.0, 0.55, 1.12, 1.70]; // 4 clear visible steps from top plateau down into water!
+const TIER_Y = [1.12, 0.78, 0.44, 0.10];      // Step 4 goes right down into the sea (-0.18)
+
+function buildFourStepIsland(isl) {
+  const g = new THREE.Group();
+  g.position.set(isl.cx, 0, isl.cz);
+  const seg = 14;
+  const aspectZ = isl.rz / isl.rx;
+
+  // Top lush green grass plateau
+  const topGrass = cyl(g, isl.rx * 0.96, isl.rx * 0.98, 0.22, isl.grass, 0, GY - 0.11, 0, { seg });
+  topGrass.scale.set(1, 1, aspectZ);
+
+  // Cream walking promenade ring on top plateau
+  const walkRing = tor(g, isl.rx * 0.86, 0.16, "#F5E9CE", 0, GY + 0.01, 0, { rx: Math.PI / 2 });
+  walkRing.scale.set(1, aspectZ, 0.25);
+
+  // FOUR CLEAR STEPS (四層入海台階) descending into the sea
+  for (let s = 0; s < 4; s++) {
+    const r = isl.rx + TIER_OFFSETS[s];
+    const h = 0.34;
+    const yCenter = TIER_Y[s] - h / 2 + 0.16;
+    const stepMesh = cyl(g, r, r + 0.08, h, isl.stepColors[s], 0, yCenter, 0, { seg });
+    stepMesh.scale.set(1, 1, aspectZ);
+    // Crisp subtle step edge line (Taipei v76 diorama look)
+    const edges = new THREE.EdgesGeometry(stepMesh.geometry, 24);
+    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: "#8C6842", transparent: true, opacity: 0.42 }));
+    stepMesh.add(line);
+  }
+
+  // White coastal wave foam around the lowest submerged step
+  const foam = tor(g, isl.rx + 2.02, 0.13, "#FFFFFF", 0, -0.14, 0, { rx: Math.PI / 2, o: 0.86, shadow: false });
+  foam.scale.set(1, aspectZ, 0.4);
+  waveRings.push(foam);
+
+  // Cute Q-version trees around outer edge of grass plateau
+  for (let t = 0; t < 7; t++) {
+    const a = (t / 7) * Math.PI * 2 + 0.35;
+    const tx = Math.cos(a) * isl.rx * 0.88;
+    const tz = Math.sin(a) * isl.rz * 0.88;
+    cyl(g, 0.05, 0.07, 0.38, "#8A5E36", tx, GY + 0.19, tz, { seg: 8 });
+    sph(g, 0.24, t % 2 ? "#42A566" : "#56B870", tx, GY + 0.48, tz);
+  }
+
+  // Island title floating banner
+  const banner = labelSprite(isl.zh, isl.en, 0.98, isl.color, "#FFFFFF");
+  banner.position.set(0, 3.6, isl.rz * 0.95);
+  g.add(banner);
+
+  world.add(g);
+  return g;
+}
+
+ISLANDS.forEach(buildFourStepIsland);
+
+// ============================================================================
+// PLACE ALL 103 SITES ON THEIR 5 ISLANDS WITH NUMBER PINS & CLICKABLE HIT TARGETS
+// ============================================================================
+const siteMeshes = new Map();
+const clickable = [];
+
+ISLANDS.forEach(isl => {
+  const list = SITES.filter(s => s.island === isl.k);
+  // Two neat concentric rings so 20-22 buildings sit spaciously on each island without overlap
+  const innerCount = Math.min(7, Math.floor(list.length / 3));
+  const outerCount = list.length - innerCount;
+
+  list.forEach((site, i) => {
+    let lx = 0, lz = 0;
+    if (i < innerCount) {
+      const a = (i / innerCount) * Math.PI * 2 + 0.2;
+      lx = Math.cos(a) * isl.rx * 0.33;
+      lz = Math.sin(a) * isl.rz * 0.33;
+    } else {
+      const j = i - innerCount;
+      const a = (j / outerCount) * Math.PI * 2 - 0.15;
+      lx = Math.cos(a) * isl.rx * 0.68;
+      lz = Math.sin(a) * isl.rz * 0.68;
+    }
+    site.wx = isl.cx + lx;
+    site.wz = isl.cz + lz;
+    site.isl = isl;
+
+    const bGroup = buildBuilding(site, THREE, HELPERS);
+    const bBox = new THREE.Box3().setFromObject(bGroup);
+    const pinY = Math.max(1.75, (isFinite(bBox.max.y) ? bBox.max.y : 1.5) + 0.42);
+    bGroup.position.set(site.wx, GY, site.wz);
+    bGroup.rotation.y = Math.atan2(lx, lz);
+
+    const pin = numberPinSprite(site.no, isl.color);
+    pin.position.set(0, pinY, 0);
+    bGroup.add(pin);
+
+    bGroup.traverse(o => {
+      if (o.isMesh || o.isSprite) {
+        o.userData = { type: "site", site };
+        clickable.push(o);
+      }
+    });
+
+    world.add(bGroup);
+    siteMeshes.set(site.id, bGroup);
+  });
+});
+
+// ============================================================================
+// BUILD 6 APPROVED MODULAR KAOHSIUNG BRIDGES
+// ============================================================================
+BRIDGES.forEach(b => {
+  const bg = buildBridge(b.styleKey, b, ISLANDS, THREE, HELPERS);
+  bg.traverse(o => { if (o.isMesh || o.isSprite) clickable.push(o); });
+  world.add(bg);
+});
+
+// ============================================================================
+// LIVELY Q-VERSION VISITORS ON ALL 4 STEPS (WALKING, SITTING CHATTING, PHOTO-TAKING)
+// ZERO PINK OUTFITS — HIGH CONTRAST BRIGHT COLORS
+// ============================================================================
+const OUTFITS = [
+  ["#1A75B8", "#F8FAFC"], ["#D97724", "#17304A"], ["#2C8E6B", "#FDFBF7"],
+  ["#C85A28", "#244766"], ["#E09F1F", "#1B4965"], ["#0F766E", "#F5ECD8"],
+  ["#246EB9", "#F5B841"], ["#3C9968", "#1D3557"],
+];
+const SKINS = ["#FAD3B8", "#EBB995", "#D1976F"];
+const KH_PHRASES = {
+  history: ["旗後燈塔好美！", "西子灣夕陽快來了", "去哈瑪星吃冰"],
+  dining: ["米其林必比登必吃", "鹽埕老店好香！", "夜市先逛哪攤？"],
+  modern: ["舊車站帝冠屋頂！", "武德殿很有味道", "棧貳庫吹海風"],
+  contemporary: ["大港橋要旋轉了！", "音浪塔超帥氣", "85大樓看港灣"],
+  festival: ["大港開唱超嗨！", "愛河龍舟加油！", "熱氣球升空啦！"],
+};
+
+function makePersonMesh(idx, mode = "walk") {
+  const g = new THREE.Group();
+  const [topC, botC] = OUTFITS[idx % OUTFITS.length];
+  const skin = SKINS[idx % SKINS.length];
+  // Scale ~0.35 relative to buildings (consistent with Taipei v76 / v44 proportion)
+  const s = 0.68;
+  g.scale.setScalar(s);
+
+  // Head
+  sph(g, 0.16, skin, 0, 0.68, 0);
+  // Hat variety (straw hat or cap)
+  if (idx % 3 === 0) {
+    cyl(g, 0.22, 0.24, 0.05, "#F2CF82", 0, 0.82, 0, { seg: 10 });
+    cyl(g, 0.13, 0.15, 0.1, "#E5B95C", 0, 0.88, 0, { seg: 10 });
+  } else if (idx % 3 === 1) {
+    sph(g, 0.15, topC, 0, 0.76, 0);
+  }
+  // Torso
+  box(g, 0.26, 0.3, 0.18, topC, 0, 0.39, 0);
+  // Arms
+  const armL = box(g, 0.08, 0.24, 0.08, topC, -0.18, 0.41, 0);
+  const armR = box(g, 0.08, 0.24, 0.08, topC, 0.18, 0.41, 0);
+  // Legs (sitting vs standing/walking)
+  let legL, legR;
+  if (mode === "sit") {
+    legL = box(g, 0.09, 0.1, 0.24, botC, -0.07, 0.22, 0.14);
+    legR = box(g, 0.09, 0.1, 0.24, botC, 0.07, 0.22, 0.14);
+  } else {
+    legL = box(g, 0.09, 0.24, 0.09, botC, -0.07, 0.12, 0);
+    legR = box(g, 0.09, 0.24, 0.09, botC, 0.07, 0.12, 0);
+  }
+  if (mode === "photo") {
+    armR.rotation.x = -1.1;
+    box(g, 0.12, 0.09, 0.08, "#263238", 0.14, 0.54, 0.18); // tiny camera
+  }
+  g.userData.limbs = { armL, armR, legL, legR };
+  return g;
+}
+
+const walkers = [];
+const sitters = [];
+let visitorCounter = 0;
+
+ISLANDS.forEach((isl, islIdx) => {
+  const aspectZ = isl.rz / isl.rx;
+  const phrases = KH_PHRASES[isl.k] || ["高雄港灣好美！"];
+
+  // 1) 8 Walkers strolling around all 4 steps + top ring
+  for (let w = 0; w < 8; w++) {
+    const tier = w % 4;
+    const m = makePersonMesh(visitorCounter++, "walk");
+    world.add(m);
+    walkers.push({
+      mesh: m,
+      isl,
+      tier,
+      ang: (w / 8) * Math.PI * 2 + islIdx * 0.4,
+      speed: (w % 2 ? 1 : -1) * (0.14 + (w % 3) * 0.04),
+      phase: w * 1.3,
+    });
+    // Add proportional cute pet beside every 4th walker
+    if (w % 4 === 0) {
+      const pet = new THREE.Group();
+      box(pet, 0.16, 0.12, 0.24, "#D9911E", 0, 0.09, 0);
+      sph(pet, 0.08, "#D9911E", 0, 0.16, 0.14);
+      world.add(pet);
+      walkers.push({
+        mesh: pet,
+        isl,
+        tier,
+        ang: (w / 8) * Math.PI * 2 + islIdx * 0.4 - 0.12,
+        speed: (w % 2 ? 1 : -1) * (0.14 + (w % 3) * 0.04),
+        phase: w * 1.3 + 0.5,
+        isPet: true,
+      });
+    }
+  }
+
+  // 2) 6 Sitters perched on steps 1..4 facing out to the sea, swaying gently
+  for (let s = 0; s < 6; s++) {
+    const tier = s % 4;
+    const ang = 0.4 + (s / 6) * Math.PI * 1.6 + islIdx * 0.5;
+    const r = isl.rx + TIER_OFFSETS[tier] - 0.15;
+    const x = isl.cx + Math.cos(ang) * r;
+    const z = isl.cz + Math.sin(ang) * r * aspectZ;
+    const y = TIER_Y[tier] + 0.16;
+    const m = makePersonMesh(visitorCounter++, "sit");
+    m.position.set(x, y, z);
+    m.rotation.y = Math.atan2(Math.cos(ang), Math.sin(ang) * aspectZ);
+    world.add(m);
+    sitters.push({ mesh: m, phase: s * 1.1 + islIdx });
+  }
+
+  // 3) 2 Chatting pairs + 2 Photo-takers on the front-facing seaside steps with cloud speech bubbles
+  for (let c = 0; c < 2; c++) {
+    const tier = (c * 2 + 1) % 4;
+    const ang = 0.85 + c * 0.72;
+    const r = isl.rx + TIER_OFFSETS[tier] - 0.18;
+    const cx = isl.cx + Math.cos(ang) * r;
+    const cz = isl.cz + Math.sin(ang) * r * aspectZ;
+    const y = TIER_Y[tier] + 0.18;
+
+    const p1 = makePersonMesh(visitorCounter++, "sit");
+    const p2 = makePersonMesh(visitorCounter++, "photo");
+    p1.position.set(cx - 0.28, y, cz);
+    p2.position.set(cx + 0.28, y, cz + 0.12);
+    p1.rotation.y = Math.PI * 0.4;
+    p2.rotation.y = -Math.PI * 0.45;
+    world.add(p1); world.add(p2);
+    sitters.push({ mesh: p1, phase: c * 2.1 }, { mesh: p2, phase: c * 2.1 + 1.2 });
+
+    // Cloud speech bubble above one chatting pair per island
+    if (c === 0) {
+      const bub = chatBubbleSprite(phrases[islIdx % phrases.length]);
+      bub.position.set(cx, y + 1.35, cz);
+      world.add(bub);
+    }
+  }
+});
+
+// ============================================================================
+// KAOHSIUNG HARBOR LIGHT RAIL, CIJIN FERRIES & BOATS (NON-OVERLAPPING)
+// ============================================================================
+const boats = [];
+for (let b = 0; b < 7; b++) {
+  const g = new THREE.Group();
+  const isFerry = b % 2 === 0;
+  // Scale ~0.425 vehicles/vessels
+  box(g, 0.72, 0.22, 1.35, isFerry ? "#FFFFFF" : "#1D7898", 0, 0.12, 0);
+  box(g, 0.56, 0.24, 0.72, isFerry ? "#128DA8" : "#F5B841", 0, 0.34, -0.05);
+  box(g, 0.44, 0.08, 0.58, "#E8F6FA", 0, 0.48, -0.05);
+  g.traverse(o => { if (o.isMesh) { o.userData = { type: "boat", idx: b + 1, isFerry }; clickable.push(o); } });
+  world.add(g);
+  boats.push({ mesh: g, r: 22.5 + (b % 3) * 3.8, ang: (b / 7) * Math.PI * 2, speed: (b % 2 ? 0.09 : -0.07) });
+}
+
+// Cute Q-version Kaohsiung Light Rail (綠白輕軌) gliding across bridges & central ring
+const lightRail = new THREE.Group();
+for (let car = 0; car < 3; car++) {
+  box(lightRail, 0.52, 0.38, 0.88, "#FFFFFF", 0, 0.24, car * 0.96 - 0.96);
+  box(lightRail, 0.54, 0.12, 0.88, "#2EA87C", 0, 0.14, car * 0.96 - 0.96);
+  box(lightRail, 0.48, 0.14, 0.65, "#244766", 0, 0.3, car * 0.96 - 0.96);
+}
+lightRail.traverse(o => { if (o.isMesh) { o.userData = { type: "lightRail" }; clickable.push(o); } });
+world.add(lightRail);
+
+// ============================================================================
+// UI STATE: FIVE ISLANDS, FESTIVAL 1-12 MONTH FILTER, DETAIL CARD, SHEETS
+// ============================================================================
+let focusedIsland = null;
+let selectedSite = null;
+let activeMonth = 0; // 0 = all months
+const stamps = new Set();
+let cleanupSheet = null;
+
+const islandsBar = document.getElementById("islandsBar");
+const monthsBar = document.getElementById("monthsBar");
+const numsBar = document.getElementById("numsBar");
+const infoEl = document.getElementById("info");
+const sheetBackdrop = document.getElementById("sheetBackdrop");
+const sheetEl = document.getElementById("sheet");
+const zoomModal = document.getElementById("zoomModal");
+const zoomImg = document.getElementById("zoomImg");
+const zoomCap = document.getElementById("zoomCap");
+
+function closeSheet() {
+  if (cleanupSheet) { cleanupSheet(); cleanupSheet = null; }
+  sheetBackdrop.classList.remove("open");
+  document.querySelectorAll(".rail-btn").forEach(b => b.classList.remove("active"));
+}
+sheetBackdrop.addEventListener("click", e => { if (e.target === sheetBackdrop) closeSheet(); });
+document.getElementById("zoomCloseBtn").onclick = () => zoomModal.classList.remove("open");
+zoomModal.addEventListener("click", e => { if (e.target === zoomModal) zoomModal.classList.remove("open"); });
+
+function openSheet(html, actName) {
+  if (cleanupSheet) { cleanupSheet(); cleanupSheet = null; }
+  sheetEl.innerHTML = html;
+  sheetEl.scrollTop = 0;
+  sheetBackdrop.classList.add("open");
+  document.querySelectorAll(".rail-btn").forEach(b => b.classList.toggle("active", b.dataset.act === actName));
+  sheetEl.querySelectorAll("[data-close]").forEach(btn => (btn.onclick = closeSheet));
+  // Bind thumbnail zoom buttons inside Mind Map
+  sheetEl.querySelectorAll("[data-zoom-src]").forEach(btn => {
+    btn.onclick = () => {
+      zoomImg.src = btn.dataset.zoomSrc;
+      zoomCap.textContent = btn.dataset.zoomCap || "";
+      zoomModal.classList.add("open");
+    };
+  });
+}
+
+function showInfoHtml(title, en, badgesHtml, meta, body, outlineNote = "") {
+  infoEl.innerHTML = `
+    <div class="i-head">
+      <div><h3>${esc(title)}</h3><div class="en">${esc(en)}</div></div>
+      <button type="button" class="close-btn" id="infoCloseBtn">✕</button>
+    </div>
+    ${badgesHtml ? `<div class="badges">${badgesHtml}</div>` : ""}
+    ${meta ? `<div class="meta">${esc(meta)}</div>` : ""}
+    <p>${esc(body)}</p>
+    ${outlineNote ? `<div class="outline-note">${esc(outlineNote)}</div>` : ""}
+  `;
+  infoEl.style.display = "block";
+  infoEl.scrollTop = 0;
+  document.getElementById("infoCloseBtn").onclick = () => { infoEl.style.display = "none"; };
+}
+
+function selectSite(site, shouldFly = true) {
+  selectedSite = site;
+  stamps.add(site.id);
+  const isl = site.isl;
+  let badges = `<span class="tag">${esc(isl.zh)} #${site.no}</span>`;
+  if (site.category) badges += `<span class="tag gold">${esc(site.category)}</span>`;
+  if (site.pritzker) badges += `<span class="tag gold">★ ${esc(site.pritzker)}</span>`;
+  if (site.months) badges += `<span class="tag">📅 ${site.months.map(m => m + "月").join("・")}</span>`;
+  showInfoHtml(
+    site.name,
+    site.en,
+    badges,
+    `${site.meta}｜${site.island === "festival" ? "主辦：" : site.island === "dining" ? "分類：" : "建築師／設計："}${site.arch}`,
+    site.desc,
+    `3D 實景上色模型已完成（ID：${site.id}｜朗克洛色彩地理學配色，零粉紅規範）`
+  );
+  if (shouldFly) flyTo(site.wx, GY + 0.6, site.wz, window.innerWidth < 640 ? 14 : 11);
+  renderNumsBar();
+}
+
+function applyFestivalMonthFilter() {
+  SITES.forEach(s => {
+    if (s.island !== "festival") return;
+    const grp = siteMeshes.get(s.id);
+    if (!grp) return;
+    const match = activeMonth === 0 || (Array.isArray(s.months) && s.months.includes(activeMonth));
+    grp.visible = true;
+    grp.scale.setScalar(match ? 1.0 : 0.48);
+    grp.traverse(o => {
+      if (o.isSprite) o.material.opacity = match ? 1.0 : 0.25;
+    });
+  });
+  renderNumsBar();
+}
+
+function renderMonthsBar() {
+  monthsBar.innerHTML = "";
+  const allBtn = document.createElement("button");
+  allBtn.className = "m-btn"; allBtn.textContent = "全年度";
+  allBtn.setAttribute("aria-pressed", String(activeMonth === 0));
+  allBtn.onclick = () => { activeMonth = 0; renderMonthsBar(); applyFestivalMonthFilter(); };
+  monthsBar.appendChild(allBtn);
+
+  for (let m = 1; m <= 12; m++) {
+    const b = document.createElement("button");
+    b.className = "m-btn"; b.textContent = m + "月";
+    b.setAttribute("aria-pressed", String(activeMonth === m));
+    b.onclick = () => { activeMonth = m; renderMonthsBar(); applyFestivalMonthFilter(); };
+    monthsBar.appendChild(b);
+  }
+}
+
+function renderNumsBar() {
+  if (!focusedIsland) { numsBar.style.display = "none"; return; }
+  const items = SITES.filter(s => {
+    if (s.island !== focusedIsland.k) return false;
+    if (focusedIsland.k === "festival" && activeMonth > 0) {
+      return Array.isArray(s.months) && s.months.includes(activeMonth);
+    }
+    return true;
+  });
+  numsBar.style.display = "flex";
+  numsBar.innerHTML = "";
+  items.forEach(s => {
+    const b = document.createElement("button");
+    b.className = "n-btn";
+    b.textContent = `${s.no}. ${s.name.slice(0, 7)}`;
+    b.setAttribute("aria-pressed", String(selectedSite && selectedSite.id === s.id));
+    b.onclick = () => selectSite(s, true);
+    numsBar.appendChild(b);
+  });
+}
+
+function renderIslandsBar() {
+  islandsBar.innerHTML = "";
+  const allBtn = document.createElement("button");
+  allBtn.className = "isl-btn";
+  allBtn.innerHTML = `🏝 全部五島 <span class="cnt">103</span>`;
+  allBtn.setAttribute("aria-pressed", String(!focusedIsland));
+  allBtn.onclick = () => {
+    focusedIsland = null;
+    activeMonth = 0;
+    monthsBar.style.display = "none";
+    numsBar.style.display = "none";
+    applyFestivalMonthFilter();
+    flyTo(0, 1.0, 0.4, window.innerWidth < 640 ? 54 : 42, 0.24);
+    renderIslandsBar();
+  };
+  islandsBar.appendChild(allBtn);
+
+  ISLANDS.forEach(isl => {
+    const count = SITES.filter(s => s.island === isl.k).length;
+    const b = document.createElement("button");
+    b.className = "isl-btn";
+    b.innerHTML = `<span class="dot" style="background:${isl.color}"></span>${isl.zh} <span class="cnt">${count}</span>`;
+    b.setAttribute("aria-pressed", String(focusedIsland === isl));
+    b.onclick = () => {
+      focusedIsland = isl;
+      monthsBar.style.display = isl.k === "festival" ? "flex" : "none";
+      if (isl.k === "festival") renderMonthsBar();
+      renderNumsBar();
+      renderIslandsBar();
+      flyTo(isl.cx, 1.2, isl.cz, window.innerWidth < 640 ? 22 : 17);
+    };
+    islandsBar.appendChild(b);
+  });
+}
+renderIslandsBar();
+
+// ============================================================================
+// SIDE RAIL ACTIONS (Search, Color Plan, Mind Map, Corridor Guide, Stamps, Quiz, About)
+// ============================================================================
+function openSearch() {
+  openSheet(`
+    <div class="sheet-head">
+      <div><h2>🔍 高雄建築島索引搜尋 · 103 項＋6 橋</h2><p class="sub">輸入地標、米其林、夜市、建築師或月份關鍵字</p></div>
+      <button class="close-btn" data-close>✕ 關閉</button>
+    </div>
+    <input type="search" id="searchInput" class="search-input" placeholder="搜尋：85大樓、雋、武德殿、大港橋、米其林…">
+    <div id="searchResults" class="search-list"></div>
+  `, "search");
+  const inp = document.getElementById("searchInput");
+  const listEl = document.getElementById("searchResults");
+  const renderList = (kw = "") => {
+    const q = kw.trim().toLowerCase();
+    const hits = SITES.filter(s => !q || (s.name + s.en + s.meta + s.arch + s.desc + (s.category || "")).toLowerCase().includes(q));
+    listEl.innerHTML = hits.map(s => `
+      <button type="button" class="search-item" data-sid="${s.id}">
+        <span>${esc(s.isl.zh)} #${s.no} · ${esc(s.name)}</span>
+        <small>${esc(s.category || s.meta.split("｜")[0])}</small>
+      </button>
+    `).join("") || "<p>找不到符合項目</p>";
+    listEl.querySelectorAll("[data-sid]").forEach(btn => {
+      btn.onclick = () => {
+        const s = SITES.find(x => x.id === btn.dataset.sid);
+        if (s) { closeSheet(); focusedIsland = s.isl; renderIslandsBar(); selectSite(s, true); }
+      };
+    });
+  };
+  inp.oninput = () => renderList(inp.value);
+  renderList();
+}
+
+function openQuiz() {
+  const target = SITES[Math.floor(Math.random() * SITES.length)];
+  const opts = [target];
+  while (opts.length < 4) {
+    const r = SITES[Math.floor(Math.random() * SITES.length)];
+    if (!opts.includes(r)) opts.push(r);
+  }
+  opts.sort(() => Math.random() - 0.5);
+  openSheet(`
+    <div class="sheet-head">
+      <div><h2>🎯 高雄建築島快問快答 · Quiz</h2><p class="sub">根據特色線索選出正確的高雄地標或美食節慶</p></div>
+      <button class="close-btn" data-close>✕ 關閉</button>
+    </div>
+    <div class="sec-box highlight-box">
+      <p style="margin:0;font-size:15px;font-weight:700">線索：${esc(target.desc)}</p>
+      <div style="font-size:12.5px;color:#5A6B7A;margin-top:6px">所屬島嶼：${esc(target.isl.zh)}｜${esc(target.meta)}</div>
+    </div>
+    <div class="quiz-opts">
+      ${opts.map(o => `<button type="button" class="quiz-opt" data-oid="${o.id}">${esc(o.name)}</button>`).join("")}
+    </div>
+    <div id="quizMsg" style="margin-top:12px;font-weight:800"></div>
+  `, "quiz");
+  sheetEl.querySelectorAll(".quiz-opt").forEach(btn => {
+    btn.onclick = () => {
+      const ok = btn.dataset.oid === target.id;
+      btn.classList.add(ok ? "ok" : "ng");
+      document.getElementById("quizMsg").innerHTML = ok
+        ? `✅ 答對了！正是「${esc(target.name)}」 <button type="button" class="close-btn" id="nextQBtn">下一題 ▶</button>`
+        : `❌ 正確答案是「${esc(target.name)}」 <button type="button" class="close-btn" id="nextQBtn">再玩一題 ▶</button>`;
+      document.getElementById("nextQBtn").onclick = openQuiz;
+    };
+  });
+}
+
+function openStamps() {
+  openSheet(`
+    <div class="sheet-head">
+      <div><h2>🗺 港都地圖集章 · Stamps（${stamps.size} / ${SITES.length}）</h2><p class="sub">點擊 3D 島上任何建築或清單項目即可蒐集印章</p></div>
+      <button class="close-btn" data-close>✕ 關閉</button>
+    </div>
+    ${ISLANDS.map(isl => {
+      const items = SITES.filter(s => s.island === isl.k);
+      const got = items.filter(s => stamps.has(s.id)).length;
+      return `<div class="sec-box"><h3>${isl.zh}（${got} / ${items.length}）</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">
+          ${items.map(s => `<span style="padding:4px 9px;border-radius:999px;font-size:12px;font-weight:700;background:${stamps.has(s.id) ? isl.color : "#EFEAE0"};color:${stamps.has(s.id) ? "#fff" : "#5A6B7A"}">${s.no}. ${esc(s.name.slice(0, 6))}</span>`).join("")}
+        </div></div>`;
+    }).join("")}
+  `, "stamps");
+}
+
+function openAbout() {
+  openSheet(`
+    <div class="sheet-head">
+      <div><h2>ℹ 關於高雄建築島 · About</h2><p class="sub">彭立勛博士 互動設計平台 · 五島 103 項 WebGL 3D 本機基礎架構版</p></div>
+      <button class="close-btn" data-close>✕ 關閉</button>
+    </div>
+    <p style="line-height:1.7;font-size:14px">
+      本作品收錄 <strong>五座島嶼共 103 項</strong> 高雄建築、美食、古蹟與節慶（打狗時光島 22、港都美食島 21、現代建築島 20、當代港灣島 20、高雄節慶島 20），並以 <strong>7 座真實具名高雄造型橋</strong> 串聯；每座島嶼四周皆配置 <strong>四層入海親水台階</strong> 與生動 Q 版遊客。
+    </p>
+    <p style="line-height:1.7;font-size:14px">
+      <strong>103 棟建築與 6 座橋樑精細 3D 上色模型：</strong>五座島 103 項地標與 6 座高雄特色橋樑皆已完成專屬 3D 造型與高雄色彩地理學實景上色（全程嚴守零粉紅規範），並保留模組化掛載點以便後續擴充。
+    </p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+      <button type="button" class="pill-btn" id="replayIntroFromAbout">🎬 重播 3D 消波塊片頭</button>
+      <a class="home-btn" href="https://lihsunpeng.github.io/lihsun-studio/">← 回彭立勛博士主網頁</a>
+    </div>
+  `, "about");
+  document.getElementById("replayIntroFromAbout").onclick = () => {
+    closeSheet();
+    if (typeof window.__replayIntro === "function") window.__replayIntro();
+  };
+}
+
+document.querySelectorAll("#sideRail .rail-btn").forEach(btn => {
+  btn.onclick = () => {
+    const act = btn.dataset.act;
+    if (act === "search") openSearch();
+    else if (act === "color") openSheet(renderColorPlanHtml(ISLANDS), "color");
+    else if (act === "mind") openSheet(renderMindMapHtml(ISLANDS, BRIDGES, SITES), "mind");
+    else if (act === "guide") {
+      if (cleanupSheet) { cleanupSheet(); cleanupSheet = null; }
+      sheetBackdrop.classList.add("open");
+      document.querySelectorAll(".rail-btn").forEach(b => b.classList.toggle("active", b.dataset.act === "guide"));
+      cleanupSheet = openCorridorGuide(sheetEl, SITES, closeSheet);
+    }
+    else if (act === "stamps") openStamps();
+    else if (act === "quiz") openQuiz();
+    else if (act === "about") openAbout();
+  };
+});
+
+// WebAudio Music toggle
+const harborMusic = createHarborMusic();
+const musicBtn = document.getElementById("musicBtn");
+musicBtn.onclick = () => {
+  const on = harborMusic.toggle();
+  musicBtn.setAttribute("aria-pressed", String(on));
+  musicBtn.innerHTML = on ? '🔊 音樂中 <span class="en">On</span>' : '♪ 音樂 <span class="en">Music</span>';
+};
+
+// ============================================================================
+// POINTER ORBIT / ZOOM / RAYCAST CLICK
+// ============================================================================
+const raycaster = new THREE.Raycaster();
+const ptr = new THREE.Vector2();
+let dragging = false, moved = 0, lastX = 0, lastY = 0;
+
+canvas.addEventListener("pointerdown", e => {
+  dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY;
+  fly = null;
+});
+window.addEventListener("pointermove", e => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  moved += Math.hypot(dx, dy);
+  lastX = e.clientX; lastY = e.clientY;
+  cam.theta -= dx * 0.0065;
+  cam.phi = Math.max(0.32, Math.min(1.38, cam.phi - dy * 0.0055));
+  applyCam();
+});
+window.addEventListener("pointerup", e => {
+  if (!dragging) return;
+  dragging = false;
+  if (moved < 7) {
+    const rect = canvas.getBoundingClientRect();
+    ptr.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    ptr.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(ptr, camera);
+    const hits = raycaster.intersectObjects(clickable, false);
+    if (hits.length > 0) {
+      const u = hits[0].object.userData;
+      if (u.type === "site") selectSite(u.site, true);
+      else if (u.type === "bridge") {
+        showInfoHtml(u.bridge.zh, u.bridge.en, `<span class="tag">🌉 高雄造型橋</span>`, u.bridge.meta, u.bridge.body, `模組化橋樑 styleKey：${u.bridge.styleKey}`);
+      } else if (u.type === "lightRail") {
+        showInfoHtml("高雄環狀輕軌", "Kaohsiung Circular Light Rail", `<span class="tag">🚋 港灣載具</span>`, "愛河灣與亞洲新灣區綠白輕軌", "串聯駁二、真愛碼頭、高流與夢時代的港灣綠色輕軌列車。");
+      } else if (u.type === "boat") {
+        showInfoHtml(u.isFerry ? "旗津渡輪 #" + u.idx : "高雄港灣遊艇 #" + u.idx, "Kaohsiung Harbor Vessel", `<span class="tag">⛴ 港灣船隻</span>`, "鼓山—旗津航線與愛河灣海域", "往返哈瑪星鼓山輪渡站與旗津的經典港都渡輪與遊艇。");
+      }
+    }
+  }
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  fly = null;
+  cam.radius = Math.max(10, Math.min(76, cam.radius + e.deltaY * 0.03));
+  applyCam();
+}, { passive: false });
+
+// Expose test hooks for deterministic 3-size verification
+window.__KH_APP = {
+  ISLANDS,
+  BRIDGES,
+  SITES,
+  selectSiteById(id) { const s = SITES.find(x => x.id === id); if (s) selectSite(s, true); },
+  focusIsland(key) {
+    const isl = ISLANDS.find(i => i.k === key);
+    if (isl) {
+      focusedIsland = isl;
+      monthsBar.style.display = isl.k === "festival" ? "flex" : "none";
+      if (isl.k === "festival") renderMonthsBar();
+      renderNumsBar(); renderIslandsBar();
+      flyTo(isl.cx, 1.2, isl.cz, window.innerWidth < 640 ? 22 : 17);
+    }
+  },
+  openModal(act) {
+    const btn = document.querySelector(`#sideRail .rail-btn[data-act="${act}"]`);
+    if (btn) btn.click();
+  },
+  closeModal: closeSheet,
+  getCounts: () => ({ islands: ISLANDS.length, bridges: BRIDGES.length, sites: SITES.length }),
+};
+
+// ============================================================================
+// MAIN ANIMATION LOOP
+// ============================================================================
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+  const t = clock.elapsedTime;
+
+  // Smooth flyTo camera
+  if (fly) {
+    fly.t = Math.min(1, fly.t + dt * 2.0);
+    const e = 1 - Math.pow(1 - fly.t, 3);
+    cam.tx = fly.from.tx + (fly.to.tx - fly.from.tx) * e;
+    cam.ty = fly.from.ty + (fly.to.ty - fly.from.ty) * e;
+    cam.tz = fly.from.tz + (fly.to.tz - fly.from.tz) * e;
+    cam.radius = fly.from.radius + (fly.to.radius - fly.from.radius) * e;
+    cam.theta = fly.from.theta + (fly.to.theta - fly.from.theta) * e;
+    cam.phi = fly.from.phi + (fly.to.phi - fly.from.phi) * e;
+    applyCam();
+    if (fly.t >= 1) fly = null;
+  }
+
+  // Gentle coastal wave foam breathing
+  waveRings.forEach((f, i) => {
+    const sc = 1 + Math.sin(t * 2.1 + i) * 0.014;
+    f.scale.x = sc;
+  });
+
+  // Animate 4-tier stairs walkers
+  walkers.forEach(w => {
+    w.ang += w.speed * dt;
+    const aspectZ = w.isl.rz / w.isl.rx;
+    const r = w.isl.rx + TIER_OFFSETS[w.tier] - 0.16;
+    const nx = w.isl.cx + Math.cos(w.ang) * r;
+    const nz = w.isl.cz + Math.sin(w.ang) * r * aspectZ;
+    const ny = TIER_Y[w.tier] + 0.17 + Math.abs(Math.sin(t * 6 + w.phase)) * 0.03;
+    w.mesh.position.set(nx, ny, nz);
+    const tangAng = w.ang + (w.speed > 0 ? Math.PI / 2 : -Math.PI / 2);
+    w.mesh.rotation.y = Math.atan2(Math.cos(tangAng), Math.sin(tangAng) * aspectZ);
+    if (!w.isPet && w.mesh.userData.limbs) {
+      const sw = Math.sin(t * 7 + w.phase) * 0.45;
+      w.mesh.userData.limbs.legL.rotation.x = sw;
+      w.mesh.userData.limbs.legR.rotation.x = -sw;
+      w.mesh.userData.limbs.armL.rotation.x = -sw * 0.7;
+      w.mesh.userData.limbs.armR.rotation.x = sw * 0.7;
+    }
+  });
+
+  // Subtle lively sway for sitters & chatting pairs
+  sitters.forEach(s => {
+    s.mesh.rotation.z = Math.sin(t * 1.8 + s.phase) * 0.05;
+  });
+
+  // Animate harbor ferries & boats
+  boats.forEach(b => {
+    b.ang += b.speed * dt;
+    const x = Math.cos(b.ang) * b.r;
+    const z = Math.sin(b.ang) * b.r * 0.78;
+    b.mesh.position.set(x, -0.14 + Math.sin(t * 2.5 + b.ang) * 0.04, z);
+    const tang = b.ang + (b.speed > 0 ? Math.PI / 2 : -Math.PI / 2);
+    b.mesh.rotation.y = Math.atan2(Math.cos(tang), Math.sin(tang) * 0.78);
+  });
+
+  // Animate Kaohsiung Light Rail gliding around central festival island promenade
+  const lrAng = t * 0.24;
+  const lrIsl = ISLANDS[4];
+  const lx = lrIsl.cx + Math.cos(lrAng) * (lrIsl.rx * 0.86);
+  const lz = lrIsl.cz + Math.sin(lrAng) * (lrIsl.rz * 0.86);
+  lightRail.position.set(lx, GY + 0.04, lz);
+  const lrTang = lrAng + Math.PI / 2;
+  lightRail.rotation.y = Math.atan2(Math.cos(lrTang), Math.sin(lrTang) * (lrIsl.rz / lrIsl.rx));
+
+  renderer.render(scene, camera);
+}
+animate();
+
+// ==================== 收起／展開介面切換（立勛 2026-12-22 指示） ====================
+(() => {
+  const toggle = document.getElementById("uiToggle");
+  const backdrop = document.getElementById("sheetBackdrop");
+  const zoom = document.getElementById("zoomModal");
+  function setCollapsed(on) {
+    document.body.classList.toggle("ui-collapsed", on);
+    toggle.setAttribute("aria-pressed", String(on));
+    toggle.setAttribute("aria-label", on ? "展開選單 Expand UI" : "收起介面 Collapse UI");
+    toggle.innerHTML = on ? '選單 <span class="chev">▾</span>' : '收起 <span class="chev">▴</span>';
+    if (on) {
+      // 收起開啟中的次要浮層（功能視窗、心智圖縮圖放大）
+      if (zoom && zoom.classList.contains("open")) zoom.classList.remove("open");
+      if (backdrop && backdrop.classList.contains("open")) {
+        const c = document.querySelector("#sheet [data-close], #sheet #guideCloseBtn");
+        if (c) c.click(); else backdrop.classList.remove("open");
+      }
+    }
+  }
+  toggle.addEventListener("click", e => { e.stopPropagation(); setCollapsed(!document.body.classList.contains("ui-collapsed")); });
+  window.__KH_UI = { setCollapsed, isCollapsed: () => document.body.classList.contains("ui-collapsed") };
+})();
+</script>
+</body>
+</html>
