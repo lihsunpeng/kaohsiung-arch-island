@@ -366,7 +366,7 @@
   <canvas id="gl"></canvas>
   <div id="vig"></div>
   <div id="flash"></div>
-  <div id="badge">高雄建築島 3D 片頭 · v1</div>
+  <div id="badge">高雄建築島 3D 片頭 · v2</div>
   <button id="introSkip" type="button">跳過<span class="en">Skip</span></button>
   <div id="tapRipple"></div>
 
@@ -408,7 +408,7 @@
 
 <div class="top-left">
   <a class="home-btn" id="homeBtn" href="https://lihsunpeng.github.io/lihsun-studio/" target="_self">← 回主網頁 <span class="en">Home</span></a>
-  <div class="title-pill">高雄建築島 <span class="sub">五島 103 項 · 6 橋 · v1</span></div>
+  <div class="title-pill">高雄建築島 <span class="sub">五島 103 項 · 6 橋 · 9 船 · v2</span></div>
 </div>
 
 <div class="top-right">
@@ -452,6 +452,7 @@ import * as THREE from "./assets/three.module.js";
 import { ISLANDS, BRIDGES, SITES } from "./data/sites.js";
 import { buildBridge, bridgePoint } from "./modules/bridges.js";
 import { buildBuilding } from "./modules/buildings.js";
+import { BOAT_FLEET, KUMA_QUOTES, buildNineBoats, buildKumaGuide } from "./modules/fleet_kuma.js";
 import { esc, renderColorPlanHtml, renderMindMapHtml, openCorridorGuide, createHarborMusic } from "./modules/features.js";
 
 // Allow ?skipIntro=1 for direct testing if needed
@@ -899,18 +900,10 @@ ISLANDS.forEach((isl, islIdx) => {
 // ============================================================================
 // KAOHSIUNG HARBOR LIGHT RAIL, CIJIN FERRIES & BOATS (NON-OVERLAPPING)
 // ============================================================================
-const boats = [];
-for (let b = 0; b < 7; b++) {
-  const g = new THREE.Group();
-  const isFerry = b % 2 === 0;
-  // Scale ~0.425 vehicles/vessels
-  box(g, 0.72, 0.22, 1.35, isFerry ? "#FFFFFF" : "#1D7898", 0, 0.12, 0);
-  box(g, 0.56, 0.24, 0.72, isFerry ? "#128DA8" : "#F5B841", 0, 0.34, -0.05);
-  box(g, 0.44, 0.08, 0.58, "#E8F6FA", 0, 0.48, -0.05);
-  g.traverse(o => { if (o.isMesh) { o.userData = { type: "boat", idx: b + 1, isFerry }; clickable.push(o); } });
-  world.add(g);
-  boats.push({ mesh: g, r: 22.5 + (b % 3) * 3.8, ang: (b / 7) * Math.PI * 2, speed: (b % 2 ? 0.09 : -0.07) });
-}
+// 移植台北建築島九艘船（三條外環開闊海面橢圓航道，經 720 點數學碰撞驗證零撞島／零撞橋）
+const boats = buildNineBoats(THREE, HELPERS, world, clickable);
+// 移植 Kuma（Puma）角色與專屬雲朵輪播對話框
+const kumaGuide = buildKumaGuide(THREE, HELPERS, world, clickable, ISLANDS[4], GY);
 
 // Cute Q-version Kaohsiung Light Rail (綠白輕軌) gliding across bridges & central ring
 const lightRail = new THREE.Group();
@@ -1264,7 +1257,25 @@ window.addEventListener("pointerup", e => {
       } else if (u.type === "lightRail") {
         showInfoHtml("高雄環狀輕軌", "Kaohsiung Circular Light Rail", `<span class="tag">🚋 港灣載具</span>`, "愛河灣與亞洲新灣區綠白輕軌", "串聯駁二、真愛碼頭、高流與夢時代的港灣綠色輕軌列車。");
       } else if (u.type === "boat") {
-        showInfoHtml(u.isFerry ? "旗津渡輪 #" + u.idx : "高雄港灣遊艇 #" + u.idx, "Kaohsiung Harbor Vessel", `<span class="tag">⛴ 港灣船隻</span>`, "鼓山—旗津航線與愛河灣海域", "往返哈瑪星鼓山輪渡站與旗津的經典港都渡輪與遊艇。");
+        const bt = u.boat;
+        showInfoHtml(
+          bt.name,
+          bt.en,
+          `<span class="tag">⛵ 九艘船・${esc(bt.era)}</span>`,
+          `參考來源：${bt.ref.label}`,
+          bt.text,
+          `外環安全航道（半長軸 ${bt.lane.a} × ${bt.lane.b}）｜點擊海面其他船隻可認識全部九艘臺灣經典船型`
+        );
+      } else if (u.type === "kuma") {
+        const q = u.nextQuote();
+        showInfoHtml(
+          "🐻 Kuma · Puma 港都漫步對話框",
+          "Kuma / Puma City Design Guide",
+          `<span class="tag">💬 角色語錄</span><span class="tag gold">移植自台北建築島</span>`,
+          "目前對話：" + q,
+          "Kuma（台北建築島的 Puma）騎著小機車來到高雄建築島海濱散步！每次點擊角色或對話框都會切換下一句城市設計語錄：\n• " + KUMA_QUOTES.join("\n• "),
+          "提示：海面上方的對話框也會每 4.5 秒自動輪播更新。"
+        );
       }
     }
   }
@@ -1297,7 +1308,22 @@ window.__KH_APP = {
     if (btn) btn.click();
   },
   closeModal: closeSheet,
-  getCounts: () => ({ islands: ISLANDS.length, bridges: BRIDGES.length, sites: SITES.length }),
+  selectBoatByKey(key) {
+    const b = boats.find(x => x.def.key === key);
+    if (b) {
+      const bt = b.def;
+      showInfoHtml(bt.name, bt.en, `<span class="tag">⛵ 九艘船・${esc(bt.era)}</span>`, `參考來源：${bt.ref.label}`, bt.text, `外環安全航道（半長軸 ${bt.lane.a} × ${bt.lane.b}）`);
+      flyTo(b.mesh.position.x, 0.8, b.mesh.position.z, window.innerWidth < 640 ? 18 : 15);
+    }
+  },
+  selectKuma() {
+    if (kumaGuide) {
+      const q = kumaGuide.getQuote();
+      showInfoHtml("🐻 Kuma · Puma 港都漫步對話框", "Kuma / Puma City Design Guide", `<span class="tag">💬 角色語錄</span><span class="tag gold">移植自台北建築島</span>`, "目前對話：" + q, "Kuma（台北建築島的 Puma）騎著小機車來到高雄建築島海濱散步！每次點擊角色或對話框都會切換下一句城市設計語錄：\n• " + KUMA_QUOTES.join("\n• "), "提示：海面上方的對話框也會每 4.5 秒自動輪播更新。");
+      flyTo(kumaGuide.mesh.position.x, 1.5, kumaGuide.mesh.position.z, window.innerWidth < 640 ? 16 : 13);
+    }
+  },
+  getCounts: () => ({ islands: ISLANDS.length, bridges: BRIDGES.length, sites: SITES.length, boats: boats.length }),
 };
 
 // ============================================================================
@@ -1354,15 +1380,26 @@ function animate() {
     s.mesh.rotation.z = Math.sin(t * 1.8 + s.phase) * 0.05;
   });
 
-  // Animate harbor ferries & boats
+  // Animate 9 boats along collision-free outer elliptical harbor lanes
   boats.forEach(b => {
     b.ang += b.speed * dt;
-    const x = Math.cos(b.ang) * b.r;
-    const z = Math.sin(b.ang) * b.r * 0.78;
-    b.mesh.position.set(x, -0.14 + Math.sin(t * 2.5 + b.ang) * 0.04, z);
-    const tang = b.ang + (b.speed > 0 ? Math.PI / 2 : -Math.PI / 2);
-    b.mesh.rotation.y = Math.atan2(Math.cos(tang), Math.sin(tang) * 0.78);
+    const x = Math.cos(b.ang) * b.a;
+    const z = Math.sin(b.ang) * b.b;
+    b.mesh.position.set(x, -0.14 + Math.sin(t * 2.4 + b.ang) * 0.035, z);
+    // Exact tangent vector along ellipse (dx/dθ = -a*sinθ, dz/dθ = b*cosθ) * sign(speed)
+    const dir = b.speed >= 0 ? 1 : -1;
+    const dx = -Math.sin(b.ang) * b.a * dir;
+    const dz = Math.cos(b.ang) * b.b * dir;
+    b.mesh.rotation.y = Math.atan2(dx, dz);
   });
+
+  // Gentle Kuma wave + auto-cycle Kuma dialogue every 4.5s
+  if (kumaGuide) {
+    kumaGuide.mesh.position.y = GY + Math.abs(Math.sin(t * 3.0)) * 0.04;
+    if (Math.floor(t / 4.5) !== Math.floor((t - dt) / 4.5) && t > 1) {
+      kumaGuide.nextQuote();
+    }
+  }
 
   // Animate Kaohsiung Light Rail gliding around central festival island promenade
   const lrAng = t * 0.24;
